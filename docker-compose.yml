@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  clog-store:
+    build: .
+    image: clog-store:latest
+    container_name: clog-store
+    restart: unless-stopped
+    environment:
+      - NATS_URL=nats://nats:4222
+      - NATS_USERNAME=${NATS_USERNAME:-admin}
+      - NATS_PASSWORD=${NATS_PASSWORD:-password}
+      - DB_PATH=/data/clog.db
+      - HEALTH_PORT=7070
+      - VERBOSE=false
+    ports:
+      - "7070:7070"
+    volumes:
+      - ./data:/data
+    depends_on:
+      - nats
+    networks:
+      - clog-network
+
+  nats:
+    image: nats:latest
+    container_name: nats
+    restart: unless-stopped
+    ports:
+      - "4222:4222"
+      - "8222:8222"  # HTTP monitoring
+    command:
+      - "--user"
+      - "${NATS_USERNAME:-admin}"
+      - "--pass"
+      - "${NATS_PASSWORD:-password}"
+    networks:
+      - clog-network
+
+networks:
+  clog-network:
+    driver: bridge
+
+volumes:
+  data:

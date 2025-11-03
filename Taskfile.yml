@@ -1,0 +1,89 @@
+version: '3'
+
+vars:
+  BINARY_NAME: clog-store
+  DOCKER_IMAGE: clog-store:latest
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo "dev"
+  GIT_COMMIT:
+    sh: git rev-parse --short HEAD 2>/dev/null || echo "unknown"
+  BUILD_DATE:
+    sh: date -u +"%Y-%m-%dT%H:%M:%SZ"
+
+tasks:
+  default:
+    desc: Show available tasks
+    cmds:
+      - task --list
+
+  install-tools:
+    desc: Install required development tools
+    cmds:
+      - go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+
+  sqlc:
+    desc: Generate sqlc code
+    cmds:
+      - sqlc generate
+
+  build:
+    desc: Build the application
+    deps: [sqlc]
+    cmds:
+      - go build -ldflags "-X github.com/danielmichaels/clog-store/internal/version.Version={{.VERSION}} -X github.com/danielmichaels/clog-store/internal/version.GitCommit={{.GIT_COMMIT}} -X github.com/danielmichaels/clog-store/internal/version.BuildDate={{.BUILD_DATE}}" -o {{.BINARY_NAME}} ./cmd/clog-store
+
+  test:
+    desc: Run tests
+    cmds:
+      - go test -v ./...
+
+  test-coverage:
+    desc: Run tests with coverage
+    cmds:
+      - go test -v -coverprofile=coverage.out ./...
+      - go tool cover -html=coverage.out -o coverage.html
+
+  run:
+    desc: Run the application locally
+    deps: [build]
+    cmds:
+      - ./{{.BINARY_NAME}}
+
+  docker-build:
+    desc: Build Docker image
+    cmds:
+      - docker build -t {{.DOCKER_IMAGE}} .
+
+  docker-run:
+    desc: Run with docker-compose
+    cmds:
+      - docker-compose up -d
+
+  docker-logs:
+    desc: View docker-compose logs
+    cmds:
+      - docker-compose logs -f clog-store
+
+  docker-down:
+    desc: Stop docker-compose
+    cmds:
+      - docker-compose down
+
+  clean:
+    desc: Clean build artifacts
+    cmds:
+      - rm -f {{.BINARY_NAME}}
+      - rm -f coverage.out coverage.html
+      - docker-compose down -v
+
+  lint:
+    desc: Run linters
+    cmds:
+      - go fmt ./...
+      - go vet ./...
+
+  dev:
+    desc: Development mode with auto-reload
+    deps: [build]
+    cmds:
+      - air  # Requires air for hot reload
