@@ -15,6 +15,8 @@ A daemon application that subscribes to NATS messages published by `clog` and st
 - **Health Checks**: HTTP endpoint at `/healthz` for monitoring
 - **Pure Go**: Uses [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite) (no CGO required)
 - **Docker Ready**: Multi-stage Dockerfile for minimal production images
+- **Litestream Integration**: Automatic SQLite backups to Backblaze B2 with point-in-time recovery
+- **Production Ready**: Published to ghcr.io with multi-arch support (amd64/arm64)
 
 ## Quick Start
 
@@ -303,19 +305,131 @@ clog-store/
 
 ## Deployment
 
-### Standalone Docker
+### Production Deployment (ghcr.io + Litestream)
+
+Pull and run the production image with Litestream backup to Backblaze B2:
 
 ```bash
-# Build image
+# Pull the latest image
+docker pull ghcr.io/danielmichaels/clog-store:latest
+
+# Run with Litestream enabled (see docker-compose.prod.yml)
+# First, set up your .env file with B2 credentials
+cp .env.example .env
+# Edit .env with your Backblaze B2 settings
+
+# Run with production compose file
+docker-compose -f docker-compose.prod.yml up -d
+
+# Or use task runner
+task docker-run-prod
+```
+
+**Environment variables required for production:**
+- `LITESTREAM_ENABLED=true`
+- `LITESTREAM_ACCESS_KEY_ID` - Your Backblaze B2 Key ID
+- `LITESTREAM_SECRET_ACCESS_KEY` - Your Backblaze B2 Application Key
+- `LITESTREAM_BUCKET` - Your B2 bucket name
+- `LITESTREAM_ENDPOINT` - B2 S3-compatible endpoint (e.g., `https://s3.us-west-004.backblazeb2.com`)
+
+### Setting Up Backblaze B2 for Litestream
+
+1. **Create a Backblaze B2 account** at https://www.backblaze.com/b2/sign-up.html
+
+2. **Create a bucket**:
+   - Go to "Buckets" → "Create a Bucket"
+   - Name it (e.g., `clog-store-backups`)
+   - Set to "Private" access
+   - Enable "Object Lock" for additional protection (optional)
+
+3. **Create Application Keys**:
+   - Go to "App Keys" → "Add a New Application Key"
+   - Name: `clog-store-litestream`
+   - Access: Allow access to bucket(s) → Select your bucket
+   - Permissions: Read and Write
+   - Copy the `keyID` and `applicationKey` (you'll only see this once!)
+
+4. **Get your S3 endpoint**:
+   - In your bucket details, find the "Endpoint" field
+   - Format: `https://s3.<region>.backblazeb2.com`
+   - Example: `https://s3.us-west-004.backblazeb2.com`
+
+5. **Configure environment variables**:
+   ```bash
+   LITESTREAM_ENABLED=true
+   LITESTREAM_ACCESS_KEY_ID=<your-keyID>
+   LITESTREAM_SECRET_ACCESS_KEY=<your-applicationKey>
+   LITESTREAM_BUCKET=clog-store-backups
+   LITESTREAM_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+   ```
+
+### Disaster Recovery
+
+**Automatic Restore:**
+When you start clog-store with Litestream enabled, it automatically restores from the latest backup if no local database exists.
+
+**Manual Restore:**
+```bash
+# Restore database from Backblaze B2
+docker run --rm \
+  -e LITESTREAM_ACCESS_KEY_ID=<your-keyID> \
+  -e LITESTREAM_SECRET_ACCESS_KEY=<your-applicationKey> \
+  -e LITESTREAM_BUCKET=<your-bucket> \
+  -e LITESTREAM_ENDPOINT=<your-endpoint> \
+  -v $(pwd)/data:/data \
+  ghcr.io/danielmichaels/clog-store:latest \
+  litestream restore -config /app/litestream.yml /data/clog.db
+
+# Verify the restored database
+sqlite3 data/clog.db "SELECT COUNT(*) FROM events;"
+```
+
+**Point-in-Time Recovery:**
+```bash
+# Restore to a specific timestamp
+docker run --rm \
+  -e LITESTREAM_ACCESS_KEY_ID=<your-keyID> \
+  -e LITESTREAM_SECRET_ACCESS_KEY=<your-applicationKey> \
+  -e LITESTREAM_BUCKET=<your-bucket> \
+  -e LITESTREAM_ENDPOINT=<your-endpoint> \
+  -v $(pwd)/data:/data \
+  ghcr.io/danielmichaels/clog-store:latest \
+  litestream restore -config /app/litestream.yml -timestamp 2025-10-20T12:00:00Z /data/clog.db
+```
+
+### Publishing Custom Images
+
+Build and push your own images to ghcr.io:
+
+```bash
+# Authenticate to GitHub Container Registry
+echo $GITHUB_TOKEN | docker login ghcr.io -u USERNAME --password-stdin
+
+# Build and push multi-arch image (requires Docker Buildx)
+task docker-publish
+
+# Or build and push local architecture only
+task docker-publish-local
+```
+
+The GitHub Actions workflow automatically builds and publishes images on:
+- Pushes to `main` branch → `latest` tag
+- Git tags (e.g., `v1.2.3`) → version-specific tags
+
+### Standalone Docker (Local Development)
+
+```bash
+# Build image locally
 docker build -t clog-store:latest .
 
-# Run (connect to external NATS)
+# Run (connect to external NATS, no Litestream)
 docker run -d \
   --name clog-store \
   -e NATS_URL=nats://your-nats-server:4222 \
   -e NATS_USERNAME=admin \
   -e NATS_PASSWORD=password \
   -e DB_PATH=/data/clog.db \
+  -e LITESTREAM_ENABLED=false \
   -v $(pwd)/data:/data \
   -p 7070:7070 \
   clog-store:latest

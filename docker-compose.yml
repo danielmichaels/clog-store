@@ -13,6 +13,7 @@ services:
       - DB_PATH=/data/clog.db
       - HEALTH_PORT=7070
       - VERBOSE=false
+      - LITESTREAM_ENABLED=false  # Disabled for local development
     ports:
       - "7070:7070"
     volumes:

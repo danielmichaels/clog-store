@@ -69,6 +69,36 @@ tasks:
     cmds:
       - docker-compose down
 
+  docker-publish:
+    desc: Build and push multi-arch image to ghcr.io
+    vars:
+      GHCR_IMAGE: ghcr.io/danielmichaels/clog-store
+    cmds:
+      - |
+        echo "Building and pushing {{.GHCR_IMAGE}}:{{.VERSION}}"
+        docker buildx build \
+          --platform linux/amd64,linux/arm64 \
+          -t {{.GHCR_IMAGE}}:{{.VERSION}} \
+          -t {{.GHCR_IMAGE}}:latest \
+          --push \
+          .
+      - echo "Successfully pushed {{.GHCR_IMAGE}}:{{.VERSION}} and {{.GHCR_IMAGE}}:latest"
+
+  docker-publish-local:
+    desc: Build and push local architecture image to ghcr.io
+    vars:
+      GHCR_IMAGE: ghcr.io/danielmichaels/clog-store
+    cmds:
+      - |
+        echo "Building and pushing {{.GHCR_IMAGE}}:{{.VERSION}} (local arch only)"
+        docker build \
+          -t {{.GHCR_IMAGE}}:{{.VERSION}} \
+          -t {{.GHCR_IMAGE}}:latest \
+          .
+        docker push {{.GHCR_IMAGE}}:{{.VERSION}}
+        docker push {{.GHCR_IMAGE}}:latest
+      - echo "Successfully pushed {{.GHCR_IMAGE}}:{{.VERSION}} and {{.GHCR_IMAGE}}:latest"
+
   clean:
     desc: Clean build artifacts
     cmds:

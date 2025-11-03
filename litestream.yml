@@ -1,0 +1,18 @@
+dbs:
+  - path: /data/clog.db
+    replicas:
+      - type: s3
+        bucket: ${LITESTREAM_BUCKET}
+        path: clog-store
+        endpoint: ${LITESTREAM_ENDPOINT}
+        access-key-id: ${LITESTREAM_ACCESS_KEY_ID}
+        secret-access-key: ${LITESTREAM_SECRET_ACCESS_KEY}
+        # Backblaze B2 S3-compatible configuration
+        force-path-style: true
+        # Snapshot retention
+        retention: 168h  # 7 days
+        retention-check-interval: 24h
+        # Sync interval for continuous replication
+        sync-interval: 10s
+        # Snapshot interval (for point-in-time recovery)
+        snapshot-interval: 24h
