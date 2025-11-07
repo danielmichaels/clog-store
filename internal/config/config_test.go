@@ -9,17 +9,23 @@ func TestLoad(t *testing.T) {
 	// Save original env vars
 	originalNATSUrl := os.Getenv("NATS_URL")
 	originalDBPath := os.Getenv("DB_PATH")
+	originalHealthPort := os.Getenv("HEALTH_PORT")
+	originalVerbose := os.Getenv("VERBOSE")
 	defer func() {
 		os.Setenv("NATS_URL", originalNATSUrl)
 		os.Setenv("DB_PATH", originalDBPath)
+		os.Setenv("HEALTH_PORT", originalHealthPort)
+		os.Setenv("VERBOSE", originalVerbose)
 	}()
 
 	t.Run("default values", func(t *testing.T) {
 		os.Unsetenv("NATS_URL")
 		os.Unsetenv("DB_PATH")
 		os.Unsetenv("HEALTH_PORT")
+		os.Unsetenv("VERBOSE")
 
-		cfg, err := Load()
+		// Use LoadWithCLI with UseContext: false to avoid loading from NATS context
+		cfg, err := LoadWithCLI(CLIFlags{UseContext: false})
 		if err != nil {
 			t.Fatalf("Load() failed: %v", err)
 		}
@@ -27,11 +33,11 @@ func TestLoad(t *testing.T) {
 		if cfg.NATSUrl != "nats://localhost:4222" {
 			t.Errorf("Expected default NATS_URL, got %s", cfg.NATSUrl)
 		}
-		if cfg.DBPath != "/data/clog.db" {
+		if cfg.DBPath != "./data/clog.db" {
 			t.Errorf("Expected default DB_PATH, got %s", cfg.DBPath)
 		}
-		if cfg.HealthPort != 8080 {
-			t.Errorf("Expected default HEALTH_PORT 8080, got %d", cfg.HealthPort)
+		if cfg.HealthPort != 7070 {
+			t.Errorf("Expected default HEALTH_PORT 7070, got %d", cfg.HealthPort)
 		}
 		if cfg.Verbose != false {
 			t.Errorf("Expected default VERBOSE false, got %v", cfg.Verbose)
@@ -44,7 +50,8 @@ func TestLoad(t *testing.T) {
 		os.Setenv("HEALTH_PORT", "9090")
 		os.Setenv("VERBOSE", "true")
 
-		cfg, err := Load()
+		// Use LoadWithCLI with UseContext: false to avoid loading from NATS context
+		cfg, err := LoadWithCLI(CLIFlags{UseContext: false})
 		if err != nil {
 			t.Fatalf("Load() failed: %v", err)
 		}
@@ -71,7 +78,8 @@ func TestLoad(t *testing.T) {
 			os.Unsetenv("NATS_PASSWORD")
 		}()
 
-		cfg, err := Load()
+		// Use LoadWithCLI with UseContext: false to avoid loading from NATS context
+		cfg, err := LoadWithCLI(CLIFlags{UseContext: false})
 		if err != nil {
 			t.Fatalf("Load() failed: %v", err)
 		}

@@ -163,8 +163,8 @@ clog-store --no-context
 
 ```
 ┌──────────┐                  ┌──────────────┐                  ┌──────────────┐
-│   clog   │ ──── NATS ────> │  clog-store  │ ───── SQLite ──> │  events.db   │
-│ (CLI)    │    messages     │   (daemon)   │                  │              │
+│   clog   │ ──── NATS ────>  │  clog-store  │ ───── SQLite ──> │  events.db   │
+│ (CLI)    │    messages      │   (daemon)   │                  │              │
 └──────────┘                  └──────────────┘                  └──────────────┘
 ```
 
@@ -334,34 +334,7 @@ task docker-run-prod
 
 ### Setting Up Backblaze B2 for Litestream
 
-1. **Create a Backblaze B2 account** at https://www.backblaze.com/b2/sign-up.html
-
-2. **Create a bucket**:
-   - Go to "Buckets" → "Create a Bucket"
-   - Name it (e.g., `clog-store-backups`)
-   - Set to "Private" access
-   - Enable "Object Lock" for additional protection (optional)
-
-3. **Create Application Keys**:
-   - Go to "App Keys" → "Add a New Application Key"
-   - Name: `clog-store-litestream`
-   - Access: Allow access to bucket(s) → Select your bucket
-   - Permissions: Read and Write
-   - Copy the `keyID` and `applicationKey` (you'll only see this once!)
-
-4. **Get your S3 endpoint**:
-   - In your bucket details, find the "Endpoint" field
-   - Format: `https://s3.<region>.backblazeb2.com`
-   - Example: `https://s3.us-west-004.backblazeb2.com`
-
-5. **Configure environment variables**:
-   ```bash
-   LITESTREAM_ENABLED=true
-   LITESTREAM_ACCESS_KEY_ID=<your-keyID>
-   LITESTREAM_SECRET_ACCESS_KEY=<your-applicationKey>
-   LITESTREAM_BUCKET=clog-store-backups
-   LITESTREAM_ENDPOINT=https://s3.us-west-004.backblazeb2.com
-   ```
+Follow this [guide](https://litestream.io/guides/backblaze/)
 
 ### Disaster Recovery
 
@@ -435,49 +408,7 @@ docker run -d \
   clog-store:latest
 ```
 
-### Kubernetes
-
-Example deployment:
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: clog-store
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: clog-store
-  template:
-    metadata:
-      labels:
-        app: clog-store
-    spec:
-      containers:
-      - name: clog-store
-        image: clog-store:latest
-        env:
-        - name: NATS_URL
-          value: "nats://nats:4222"
-        - name: DB_PATH
-          value: "/data/clog.db"
-        volumeMounts:
-        - name: data
-          mountPath: /data
-        livenessProbe:
-          httpGet:
-            path: /healthz
-            port: 7070
-          initialDelaySeconds: 10
-          periodSeconds: 30
-      volumes:
-      - name: data
-        persistentVolumeClaim:
-          claimName: clog-store-data
-```
-
-## Health Checks
+### Health Checks
 
 The `/healthz` endpoint returns:
 - `200 OK` - NATS connected and database accessible
@@ -526,6 +457,6 @@ MIT License - see LICENSE file for details
 
 ## Related Projects
 
-- [clog](https://github.com/danielmichaels/clog) - The CLI that publishes events to NATS
+- [clog](https://github.com/davedotgee/clog) - The CLI that publishes events to NATS
 - [NATS](https://nats.io/) - The messaging system
 - [sqlc](https://sqlc.dev/) - Type-safe SQL code generation
